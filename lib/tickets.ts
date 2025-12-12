@@ -23,6 +23,7 @@ export interface Ticket {
   featuresExcluded: string[];
   ribbonText?: string | null; // optional badge text like "SALE!"
   bookingRequired: boolean;
+  spaceId?: string | null; // linked space for booking
   color: string;
   isActive: boolean;
   sortOrder: number;
@@ -50,6 +51,7 @@ export async function fetchTickets(includeInactive = true): Promise<Ticket[]> {
       featuresExcluded: data.featuresExcluded ?? [],
       ribbonText: data.ribbonText ?? null,
       bookingRequired: data.bookingRequired ?? false,
+      spaceId: data.spaceId ?? null,
       color: data.color,
       isActive: data.isActive,
       sortOrder: data.sortOrder ?? 0,
@@ -69,6 +71,7 @@ export interface TicketInput {
   featuresExcluded: string[];
   ribbonText?: string | null;
   bookingRequired: boolean;
+  spaceId?: string | null;
   color: string;
   isActive: boolean;
   sortOrder: number;

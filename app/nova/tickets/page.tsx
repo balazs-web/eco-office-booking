@@ -38,6 +38,7 @@ import {
   updateSection,
   deleteSection,
 } from "@/lib/sections";
+import { Space, fetchSpaces } from "@/lib/spaces";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/components/AuthProvider";
 import { Plus, Pencil, Trash2, GripVertical } from "lucide-react";
@@ -65,6 +66,7 @@ const ticketSchema = z.object({
   featuresExcludedText: z.string(),
   ribbonText: z.string().optional().nullable(),
   bookingRequired: z.boolean(),
+  spaceId: z.string().optional().nullable(),
   color: z.string().min(1, "Required"),
   isActive: z.boolean(),
 });
@@ -245,6 +247,7 @@ function mapTicketToForm(
     featuresExcludedText: (ticket.featuresExcluded ?? []).join("\n"),
     ribbonText: ticket.ribbonText ?? "",
     bookingRequired: ticket.bookingRequired,
+    spaceId: ticket.spaceId ?? "",
     color: ticket.color,
     isActive: ticket.isActive,
   };
@@ -276,6 +279,7 @@ function mapFormToInput(
     featuresExcluded,
     ribbonText: values.ribbonText || null,
     bookingRequired: values.bookingRequired,
+    spaceId: values.bookingRequired ? (values.spaceId || null) : null,
     color: values.color,
     isActive: values.isActive,
     sortOrder,
@@ -304,6 +308,11 @@ export default function NovaTicketsPage() {
   const { data: tickets, isLoading: ticketsLoading } = useQuery({
     queryKey: ["tickets", { includeInactive: true }],
     queryFn: () => fetchTickets(true),
+  });
+
+  const { data: spaces } = useQuery({
+    queryKey: ["spaces"],
+    queryFn: fetchSpaces,
   });
 
   const createSectionMutation = useMutation({
@@ -375,6 +384,7 @@ export default function NovaTicketsPage() {
       featuresExcludedText: "",
       ribbonText: "",
       bookingRequired: false,
+      spaceId: "",
       color: "emerald",
       isActive: true,
     },
@@ -481,6 +491,7 @@ export default function NovaTicketsPage() {
       featuresExcludedText: "",
       ribbonText: "",
       bookingRequired: false,
+      spaceId: "",
       color: "emerald",
       isActive: true,
     });
@@ -515,6 +526,7 @@ export default function NovaTicketsPage() {
       featuresExcludedText: "",
       ribbonText: "",
       bookingRequired: false,
+      spaceId: "",
       color: "emerald",
       isActive: true,
     });
@@ -853,6 +865,29 @@ export default function NovaTicketsPage() {
                   </label>
                 </div>
               </div>
+
+              {ticketForm.watch("bookingRequired") && (
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    Bookable Space
+                  </label>
+                  <select
+                    className="w-full rounded-md border border-slate-200 px-3 py-2 text-sm shadow-sm focus:border-slate-400 focus:outline-none focus:ring-1 focus:ring-slate-400"
+                    {...ticketForm.register("spaceId")}
+                  >
+                    <option value="">Select a space...</option>
+                    {spaces?.map((space) => (
+                      <option key={space.id} value={space.id}>
+                        {space.name}
+                        {space.studio69Involved ? " (Studio69)" : ""}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Select which space this ticket can be booked for.
+                  </p>
+                </div>
+              )}
 
               <div className="flex gap-2 border-t border-slate-100 pt-4">
                 <Button

@@ -1,10 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { fetchTickets } from "@/lib/tickets";
+import { fetchTickets, Ticket } from "@/lib/tickets";
 import { fetchSections } from "@/lib/sections";
+import { fetchSpaces, Space } from "@/lib/spaces";
 import { Check, X, CalendarClock, Sparkles, ShoppingCart, Calendar } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { AvailabilityModal } from "@/components/AvailabilityModal";
 
 const COLOR_STYLES: Record<
   string,
@@ -68,6 +71,10 @@ const COLOR_STYLES: Record<
 };
 
 export default function Home() {
+  const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
+  const [selectedSpace, setSelectedSpace] = useState<Space | null>(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+
   const { data: sections } = useQuery({
     queryKey: ["sections"],
     queryFn: fetchSections,
@@ -77,6 +84,22 @@ export default function Home() {
     queryKey: ["tickets", { includeInactive: false }],
     queryFn: () => fetchTickets(false),
   });
+
+  const { data: spaces } = useQuery({
+    queryKey: ["spaces"],
+    queryFn: fetchSpaces,
+  });
+
+  const handleAvailabilityClick = (ticket: Ticket) => {
+    if (ticket.spaceId && spaces) {
+      const space = spaces.find((s) => s.id === ticket.spaceId);
+      if (space) {
+        setSelectedTicket(ticket);
+        setSelectedSpace(space);
+        setIsModalOpen(true);
+      }
+    }
+  };
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-gradient-to-br from-slate-50 via-white to-slate-100">
@@ -248,10 +271,11 @@ export default function Home() {
 
                           {/* Action buttons */}
                           <div className="mt-6 flex flex-col gap-2">
-                            {ticket.bookingRequired && (
+                            {ticket.bookingRequired && ticket.spaceId && (
                               <Button
                                 variant="outline"
                                 className="w-full gap-2 border-slate-200 text-slate-700 hover:bg-slate-50"
+                                onClick={() => handleAvailabilityClick(ticket)}
                               >
                                 <Calendar className="h-4 w-4" />
                                 Elérhetőség
@@ -281,6 +305,24 @@ export default function Home() {
           </div>
         )}
       </div>
+
+      {/* Availability Modal */}
+      {selectedSpace && (
+        <AvailabilityModal
+          space={selectedSpace}
+          ticketTitle={selectedTicket?.title}
+          isOpen={isModalOpen}
+          onClose={() => {
+            setIsModalOpen(false);
+            setSelectedTicket(null);
+            setSelectedSpace(null);
+          }}
+          onSelectSlot={(date, time) => {
+            console.log("Selected slot:", date, time);
+            // TODO: Handle slot selection for checkout
+          }}
+        />
+      )}
     </main>
   );
 }
