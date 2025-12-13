@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { fetchTickets, Ticket } from "@/lib/tickets";
 import { fetchSections } from "@/lib/sections";
@@ -283,9 +284,19 @@ export default function Home() {
                             )}
                             <Button
                               className={`w-full gap-2 bg-gradient-to-r ${color.gradient} text-white shadow-md transition-all hover:shadow-lg hover:brightness-110`}
+                              asChild={!ticket.bookingRequired}
                             >
-                              <ShoppingCart className="h-4 w-4" />
-                              Kosárba
+                              {ticket.bookingRequired ? (
+                                <>
+                                  <ShoppingCart className="h-4 w-4" />
+                                  Kosárba
+                                </>
+                              ) : (
+                                <Link href={`/payment/buy/${ticket.id}`} className="flex w-full items-center justify-center gap-2">
+                                  <ShoppingCart className="h-4 w-4" />
+                                  Kosárba
+                                </Link>
+                              )}
                             </Button>
                           </div>
                         </div>

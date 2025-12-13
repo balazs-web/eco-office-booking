@@ -4,6 +4,7 @@ import {
   updateDoc,
   deleteDoc,
   getDocs,
+  getDoc,
   doc,
   query,
   where,
@@ -59,6 +60,34 @@ export async function fetchTickets(includeInactive = true): Promise<Ticket[]> {
       updatedAt: data.updatedAt?.toDate?.() ?? new Date(),
     } satisfies Ticket;
   });
+}
+
+export async function fetchTicket(id: string): Promise<Ticket | null> {
+  const ref = doc(db, "tickets", id);
+  const snap = await getDoc(ref);
+
+  if (!snap.exists()) return null;
+
+  const data = snap.data() as any;
+
+  return {
+    id: snap.id,
+    sectionTitle: data.sectionTitle ?? "",
+    title: data.title,
+    price: data.price,
+    currency: data.currency,
+    unitLabel: data.unitLabel ?? "",
+    featuresIncluded: data.featuresIncluded ?? [],
+    featuresExcluded: data.featuresExcluded ?? [],
+    ribbonText: data.ribbonText ?? null,
+    bookingRequired: data.bookingRequired ?? false,
+    spaceId: data.spaceId ?? null,
+    color: data.color,
+    isActive: data.isActive,
+    sortOrder: data.sortOrder ?? 0,
+    createdAt: data.createdAt?.toDate?.() ?? new Date(),
+    updatedAt: data.updatedAt?.toDate?.() ?? new Date(),
+  } satisfies Ticket;
 }
 
 export interface TicketInput {
