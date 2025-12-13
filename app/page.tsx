@@ -272,31 +272,17 @@ export default function Home() {
 
                           {/* Action buttons */}
                           <div className="mt-6 flex flex-col gap-2">
-                            {ticket.bookingRequired && ticket.spaceId && (
-                              <Button
-                                variant="outline"
-                                className="w-full gap-2 border-slate-200 text-slate-700 hover:bg-slate-50"
-                                onClick={() => handleAvailabilityClick(ticket)}
-                              >
-                                <Calendar className="h-4 w-4" />
-                                Elérhetőség
-                              </Button>
-                            )}
                             <Button
                               className={`w-full gap-2 bg-gradient-to-r ${color.gradient} text-white shadow-md transition-all hover:shadow-lg hover:brightness-110`}
-                              asChild={!ticket.bookingRequired}
+                              asChild
                             >
-                              {ticket.bookingRequired ? (
-                                <>
-                                  <ShoppingCart className="h-4 w-4" />
-                                  Kosárba
-                                </>
-                              ) : (
-                                <Link href={`/payment/buy/${ticket.id}`} className="flex w-full items-center justify-center gap-2">
-                                  <ShoppingCart className="h-4 w-4" />
-                                  Kosárba
-                                </Link>
-                              )}
+                              <Link
+                                href={`/payment/buy/${ticket.id}`}
+                                className="flex w-full items-center justify-center gap-2"
+                              >
+                                <ShoppingCart className="h-4 w-4" />
+                                {ticket.bookingRequired ? "Lefoglalom" : "Kosárba"}
+                              </Link>
                             </Button>
                           </div>
                         </div>

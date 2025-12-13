@@ -28,6 +28,14 @@ export interface Purchase {
   status: PurchaseStatus;
   transactionId?: string;
   responseCode?: string;
+  bookingId?: string;
+  bookingSpaceId?: string;
+  bookingSpaceName?: string;
+  bookingDate?: string; // YYYY-MM-DD
+  bookingStartTime?: string; // HH:mm
+  bookingEndTime?: string; // HH:mm
+  bookingSlotCount?: number;
+  bookingDurationMinutes?: number;
   ipnData?: unknown;
   createdAt: Date;
   updatedAt: Date;
@@ -44,13 +52,24 @@ export interface PurchaseCreateInput {
   customerName?: string;
   customerEmail: string;
   status: PurchaseStatus;
+  bookingSpaceId?: string;
+  bookingSpaceName?: string;
+  bookingDate?: string;
+  bookingStartTime?: string;
+  bookingEndTime?: string;
+  bookingSlotCount?: number;
+  bookingDurationMinutes?: number;
 }
 
 const purchasesCol = collection(db, "purchases");
 
 export async function createPurchase(input: PurchaseCreateInput): Promise<string> {
+  const cleanInput = Object.fromEntries(
+    Object.entries(input).filter(([, v]) => v !== undefined)
+  );
+
   const docRef = await addDoc(purchasesCol, {
-    ...input,
+    ...cleanInput,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
@@ -68,8 +87,13 @@ export async function updatePurchase(
   >
 ): Promise<void> {
   const ref = doc(db, "purchases", id);
+
+  const cleanInput = Object.fromEntries(
+    Object.entries(input).filter(([, v]) => v !== undefined)
+  );
+
   await updateDoc(ref, {
-    ...input,
+    ...cleanInput,
     updatedAt: serverTimestamp(),
   });
 }
@@ -97,6 +121,14 @@ export async function findPurchasesByTransactionId(
       status: data.status,
       transactionId: data.transactionId,
       responseCode: data.responseCode,
+      bookingId: data.bookingId,
+      bookingSpaceId: data.bookingSpaceId,
+      bookingSpaceName: data.bookingSpaceName,
+      bookingDate: data.bookingDate,
+      bookingStartTime: data.bookingStartTime,
+      bookingEndTime: data.bookingEndTime,
+      bookingSlotCount: data.bookingSlotCount,
+      bookingDurationMinutes: data.bookingDurationMinutes,
       ipnData: data.ipnData,
       createdAt: data.createdAt?.toDate?.() ?? new Date(),
       updatedAt: data.updatedAt?.toDate?.() ?? new Date(),
@@ -125,6 +157,14 @@ export async function findPurchasesByOrderRef(orderRef: string): Promise<Purchas
       status: data.status,
       transactionId: data.transactionId,
       responseCode: data.responseCode,
+      bookingId: data.bookingId,
+      bookingSpaceId: data.bookingSpaceId,
+      bookingSpaceName: data.bookingSpaceName,
+      bookingDate: data.bookingDate,
+      bookingStartTime: data.bookingStartTime,
+      bookingEndTime: data.bookingEndTime,
+      bookingSlotCount: data.bookingSlotCount,
+      bookingDurationMinutes: data.bookingDurationMinutes,
       ipnData: data.ipnData,
       createdAt: data.createdAt?.toDate?.() ?? new Date(),
       updatedAt: data.updatedAt?.toDate?.() ?? new Date(),
@@ -153,6 +193,14 @@ export async function fetchPurchases(): Promise<Purchase[]> {
       status: data.status,
       transactionId: data.transactionId,
       responseCode: data.responseCode,
+      bookingId: data.bookingId,
+      bookingSpaceId: data.bookingSpaceId,
+      bookingSpaceName: data.bookingSpaceName,
+      bookingDate: data.bookingDate,
+      bookingStartTime: data.bookingStartTime,
+      bookingEndTime: data.bookingEndTime,
+      bookingSlotCount: data.bookingSlotCount,
+      bookingDurationMinutes: data.bookingDurationMinutes,
       ipnData: data.ipnData,
       createdAt: data.createdAt?.toDate?.() ?? new Date(),
       updatedAt: data.updatedAt?.toDate?.() ?? new Date(),

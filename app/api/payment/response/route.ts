@@ -5,6 +5,7 @@ import {
   findPurchasesByTransactionId,
   updatePurchase,
 } from "@/lib/purchases";
+import { createBooking } from "@/lib/bookings";
 
 export const dynamic = "force-dynamic";
 
@@ -49,6 +50,41 @@ export async function GET(request: NextRequest) {
             responseCode: String(responseCode),
           })
         )
+      );
+    }
+
+    if (normalizedEvent === "success" && purchases.length > 0) {
+      await Promise.all(
+        purchases.map(async (p) => {
+          if (
+            p.bookingId ||
+            !p.bookingSpaceId ||
+            !p.bookingSpaceName ||
+            !p.bookingDate ||
+            !p.bookingStartTime ||
+            !p.bookingEndTime
+          ) {
+            return;
+          }
+
+          const bookingId = await createBooking({
+            spaceId: p.bookingSpaceId,
+            spaceName: p.bookingSpaceName,
+            date: p.bookingDate,
+            startTime: p.bookingStartTime,
+            endTime: p.bookingEndTime,
+            title: p.ticketTitle,
+            customerName: p.customerName,
+            customerEmail: p.customerEmail,
+            ticketId: p.ticketId,
+            source: "checkout",
+            status: "confirmed",
+          });
+
+          await updatePurchase(p.id, {
+            bookingId,
+          });
+        })
       );
     }
 

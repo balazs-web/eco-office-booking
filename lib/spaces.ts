@@ -2,6 +2,7 @@ import {
   collection,
   doc,
   getDocs,
+  getDoc,
   addDoc,
   updateDoc,
   deleteDoc,
@@ -71,6 +72,25 @@ export async function fetchSpaces(): Promise<Space[]> {
       updatedAt: data.updatedAt?.toDate?.() ?? new Date(),
     } satisfies Space;
   });
+}
+
+export async function fetchSpace(id: string): Promise<Space | null> {
+  const ref = doc(db, "spaces", id);
+  const snap = await getDoc(ref);
+
+  if (!snap.exists()) return null;
+
+  const data = snap.data();
+
+  return {
+    id: snap.id,
+    name: data.name ?? "",
+    studio69Involved: data.studio69Involved ?? false,
+    openingHours: data.openingHours ?? DEFAULT_OPENING_HOURS,
+    slotDurationMinutes: data.slotDurationMinutes ?? 60,
+    createdAt: data.createdAt?.toDate?.() ?? new Date(),
+    updatedAt: data.updatedAt?.toDate?.() ?? new Date(),
+  } satisfies Space;
 }
 
 export async function createSpace(input: SpaceInput): Promise<string> {
