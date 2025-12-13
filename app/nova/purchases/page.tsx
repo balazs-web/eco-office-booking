@@ -5,6 +5,23 @@ import { fetchPurchases } from "@/lib/purchases";
 import { useAuth } from "@/components/AuthProvider";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
+function getStatusBadgeClass(status: string) {
+  switch (status) {
+    case "success":
+      return "bg-emerald-100 text-emerald-800";
+    case "pending":
+      return "bg-amber-100 text-amber-800";
+    case "fail":
+      return "bg-rose-100 text-rose-800";
+    case "timeout":
+      return "bg-yellow-100 text-yellow-900";
+    case "cancel":
+      return "bg-slate-100 text-slate-700";
+    default:
+      return "bg-slate-100 text-slate-700";
+  }
+}
+
 export default function NovaPurchasesPage() {
   const { user, loading: authLoading } = useAuth();
 
@@ -58,6 +75,7 @@ export default function NovaPurchasesPage() {
                 <thead>
                   <tr className="text-left text-xs uppercase tracking-wide text-slate-500">
                     <th className="px-3 py-2">Created</th>
+                    <th className="px-3 py-2">Name</th>
                     <th className="px-3 py-2">Email</th>
                     <th className="px-3 py-2">Ticket</th>
                     <th className="px-3 py-2">Qty</th>
@@ -75,6 +93,9 @@ export default function NovaPurchasesPage() {
                       <td className="whitespace-nowrap px-3 py-2 text-slate-600">
                         {p.createdAt.toLocaleString()}
                       </td>
+                      <td className="px-3 py-2 text-slate-900">
+                        {p.customerName || "-"}
+                      </td>
                       <td className="px-3 py-2 text-slate-900">{p.customerEmail}</td>
                       <td className="px-3 py-2 text-slate-900">{p.ticketTitle}</td>
                       <td className="px-3 py-2 text-slate-900">{p.quantity}</td>
@@ -82,7 +103,11 @@ export default function NovaPurchasesPage() {
                         {p.total.toLocaleString("hu-HU")} {p.currency}
                       </td>
                       <td className="px-3 py-2">
-                        <span className="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+                        <span
+                          className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${getStatusBadgeClass(
+                            p.status
+                          )}`}
+                        >
                           {p.status}
                         </span>
                       </td>

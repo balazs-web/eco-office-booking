@@ -5,6 +5,16 @@ import { createPurchase, updatePurchase } from "@/lib/purchases";
 
 export const dynamic = "force-dynamic";
 
+function slugify(value: string): string {
+  return value
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9\s-]/g, "")
+    .replace(/\s+/g, "-")
+    .replace(/-+/g, "-")
+    .slice(0, 40);
+}
+
 function toSimplePayCurrency(ticketCurrency: string): "HUF" {
   if (ticketCurrency.toLowerCase() === "huf") return "HUF";
   return "HUF";
@@ -17,7 +27,13 @@ export async function POST(request: NextRequest) {
       ticketId,
       quantity,
       customerEmail,
-    }: { ticketId?: string; quantity?: number; customerEmail?: string } = body;
+      customerName,
+    }: {
+      ticketId?: string;
+      quantity?: number;
+      customerEmail?: string;
+      customerName?: string;
+    } = body;
 
     if (!ticketId || !quantity || quantity < 1 || !customerEmail) {
       return NextResponse.json(
@@ -39,7 +55,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const orderRef = `TICKET-${ticketId}-${Date.now()}`;
+    const ticketSlug = slugify(ticket.title) || "ticket";
+    const orderRef = `TICKET-${ticketSlug}-${Date.now()}`;
     const total = ticket.price * quantity;
 
     const purchaseId = await createPurchase({
@@ -50,6 +67,7 @@ export async function POST(request: NextRequest) {
       quantity,
       total,
       currency: ticket.currency,
+      customerName,
       customerEmail,
       status: "pending",
     });
@@ -59,7 +77,7 @@ export async function POST(request: NextRequest) {
       total,
       currency: toSimplePayCurrency(ticket.currency),
       customerEmail,
-      customerName: customerEmail,
+      customerName: customerName || customerEmail,
       language: "HU",
       method: "CARD",
     });

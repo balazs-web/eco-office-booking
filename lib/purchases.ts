@@ -23,6 +23,7 @@ export interface Purchase {
   quantity: number;
   total: number;
   currency: string;
+  customerName?: string;
   customerEmail: string;
   status: PurchaseStatus;
   transactionId?: string;
@@ -40,6 +41,7 @@ export interface PurchaseCreateInput {
   quantity: number;
   total: number;
   currency: string;
+  customerName?: string;
   customerEmail: string;
   status: PurchaseStatus;
 }
@@ -90,6 +92,7 @@ export async function findPurchasesByTransactionId(
       quantity: data.quantity,
       total: data.total,
       currency: data.currency,
+      customerName: data.customerName,
       customerEmail: data.customerEmail,
       status: data.status,
       transactionId: data.transactionId,
@@ -117,6 +120,7 @@ export async function findPurchasesByOrderRef(orderRef: string): Promise<Purchas
       quantity: data.quantity,
       total: data.total,
       currency: data.currency,
+      customerName: data.customerName,
       customerEmail: data.customerEmail,
       status: data.status,
       transactionId: data.transactionId,
@@ -144,6 +148,7 @@ export async function fetchPurchases(): Promise<Purchase[]> {
       quantity: data.quantity,
       total: data.total,
       currency: data.currency,
+      customerName: data.customerName,
       customerEmail: data.customerEmail,
       status: data.status,
       transactionId: data.transactionId,

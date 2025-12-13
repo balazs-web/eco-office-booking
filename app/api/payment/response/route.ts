@@ -52,9 +52,17 @@ export async function GET(request: NextRequest) {
       );
     }
 
+    const purchase = purchases[0];
+
     const resultUrl = new URL("/payment/result", request.url);
     resultUrl.searchParams.set("status", normalizedEvent);
     resultUrl.searchParams.set("orderRef", orderRef);
+    if (purchase?.ticketTitle) {
+      resultUrl.searchParams.set("ticketTitle", purchase.ticketTitle);
+    }
+    if (purchase?.customerName) {
+      resultUrl.searchParams.set("customerName", purchase.customerName);
+    }
     resultUrl.searchParams.set(
       "transactionId",
       transactionId

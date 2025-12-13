@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/card";
 
 const schema = z.object({
+  name: z.string().min(2, "Name is required"),
   email: z.string().email(),
   quantity: z
     .string()
@@ -53,6 +54,7 @@ export default function TicketBuyPage() {
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
+      name: "",
       email: "",
       quantity: "1",
     },
@@ -75,6 +77,7 @@ export default function TicketBuyPage() {
           ticketId,
           quantity: Number(values.quantity),
           customerEmail: values.email,
+          customerName: values.name,
         }),
       });
 
@@ -166,6 +169,16 @@ export default function TicketBuyPage() {
             </div>
 
             <form className="space-y-4" onSubmit={form.handleSubmit(onSubmit)}>
+              <div className="space-y-2">
+                <Label htmlFor="name">Név</Label>
+                <Input id="name" type="text" {...form.register("name")} />
+                {form.formState.errors.name && (
+                  <p className="text-sm text-red-600">
+                    {form.formState.errors.name.message}
+                  </p>
+                )}
+              </div>
+
               <div className="space-y-2">
                 <Label htmlFor="email">Email</Label>
                 <Input id="email" type="email" {...form.register("email")} />
