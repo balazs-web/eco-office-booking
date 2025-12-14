@@ -1,0 +1,79 @@
+[debug] [2025-12-14T00:16:19.827Z] ----------------------------------------------------------------------
+[debug] [2025-12-14T00:16:19.831Z] Command:       C:\Program Files\nodejs\node.exe C:\Users\b\AppData\Roaming\npm\node_modules\firebase-tools\lib\bin\firebase.js deploy
+[debug] [2025-12-14T00:16:19.832Z] CLI Version:   15.0.0
+[debug] [2025-12-14T00:16:19.832Z] Platform:      win32
+[debug] [2025-12-14T00:16:19.832Z] Node Version:  v22.15.0
+[debug] [2025-12-14T00:16:19.832Z] Time:          Sun Dec 14 2025 01:16:19 GMT+0100 (Central European Standard Time)
+[debug] [2025-12-14T00:16:19.833Z] ----------------------------------------------------------------------
+[debug] 
+[debug] [2025-12-14T00:16:21.937Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2025-12-14T00:16:21.938Z] > authorizing via signed-in user (balazs@preion.pro)
+[debug] [2025-12-14T00:16:21.938Z] [iam] checking project studio-6122235520-97e51 for permissions ["firebase.projects.get","firebasehosting.sites.update"]
+[debug] [2025-12-14T00:16:21.939Z] Checked if tokens are valid: true, expires at: 1765674969814
+[debug] [2025-12-14T00:16:21.939Z] Checked if tokens are valid: true, expires at: 1765674969814
+[debug] [2025-12-14T00:16:21.940Z] >>> [apiv2][query] POST https://cloudresourcemanager.googleapis.com/v1/projects/studio-6122235520-97e51:testIamPermissions [none]
+[debug] [2025-12-14T00:16:21.941Z] >>> [apiv2][(partial)header] POST https://cloudresourcemanager.googleapis.com/v1/projects/studio-6122235520-97e51:testIamPermissions x-goog-quota-user=projects/studio-6122235520-97e51
+[debug] [2025-12-14T00:16:21.941Z] >>> [apiv2][body] POST https://cloudresourcemanager.googleapis.com/v1/projects/studio-6122235520-97e51:testIamPermissions {"permissions":["firebase.projects.get","firebasehosting.sites.update"]}
+[debug] [2025-12-14T00:16:22.893Z] <<< [apiv2][status] POST https://cloudresourcemanager.googleapis.com/v1/projects/studio-6122235520-97e51:testIamPermissions 200
+[debug] [2025-12-14T00:16:22.893Z] <<< [apiv2][body] POST https://cloudresourcemanager.googleapis.com/v1/projects/studio-6122235520-97e51:testIamPermissions {"permissions":["firebase.projects.get","firebasehosting.sites.update"]}
+[debug] [2025-12-14T00:16:22.894Z] Checked if tokens are valid: true, expires at: 1765674969814
+[debug] [2025-12-14T00:16:22.894Z] Checked if tokens are valid: true, expires at: 1765674969814
+[debug] [2025-12-14T00:16:22.894Z] >>> [apiv2][query] GET https://firebase.googleapis.com/v1beta1/projects/studio-6122235520-97e51 [none]
+[debug] [2025-12-14T00:16:23.384Z] <<< [apiv2][status] GET https://firebase.googleapis.com/v1beta1/projects/studio-6122235520-97e51 200
+[debug] [2025-12-14T00:16:23.384Z] <<< [apiv2][body] GET https://firebase.googleapis.com/v1beta1/projects/studio-6122235520-97e51 {"projectId":"studio-6122235520-97e51","projectNumber":"384301411992","displayName":"Eco-Office","name":"projects/studio-6122235520-97e51","resources":{"hostingSite":"studio-6122235520-97e51"},"state":"ACTIVE","etag":"1_29e7399a-36f0-4e64-bd6d-4e7316024a30"}
+[debug] [2025-12-14T00:16:25.858Z] Checked if tokens are valid: true, expires at: 1765674969814
+[debug] [2025-12-14T00:16:25.858Z] Checked if tokens are valid: true, expires at: 1765674969814
+[debug] [2025-12-14T00:16:25.858Z] >>> [apiv2][query] GET https://firebasehosting.googleapis.com/v1beta1/projects/studio-6122235520-97e51/sites pageToken=&pageSize=10
+[debug] [2025-12-14T00:16:26.990Z] <<< [apiv2][status] GET https://firebasehosting.googleapis.com/v1beta1/projects/studio-6122235520-97e51/sites 200
+[debug] [2025-12-14T00:16:26.990Z] <<< [apiv2][body] GET https://firebasehosting.googleapis.com/v1beta1/projects/studio-6122235520-97e51/sites {"sites":[{"name":"projects/studio-6122235520-97e51/sites/studio-6122235520-97e51","defaultUrl":"https://studio-6122235520-97e51.web.app","appId":"1:384301411992:web:0ffab40a42bbc58caf6aed","type":"DEFAULT_SITE"}]}
+[debug] [2025-12-14T00:16:26.991Z] Checked if tokens are valid: true, expires at: 1765674969814
+[debug] [2025-12-14T00:16:26.991Z] Checked if tokens are valid: true, expires at: 1765674969814
+[debug] [2025-12-14T00:16:26.991Z] >>> [apiv2][query] GET https://firebase.googleapis.com/v1beta1/projects/-/webApps/1:384301411992:web:0ffab40a42bbc58caf6aed/config [none]
+[debug] [2025-12-14T00:16:27.881Z] <<< [apiv2][status] GET https://firebase.googleapis.com/v1beta1/projects/-/webApps/1:384301411992:web:0ffab40a42bbc58caf6aed/config 200
+[debug] [2025-12-14T00:16:27.881Z] <<< [apiv2][body] GET https://firebase.googleapis.com/v1beta1/projects/-/webApps/1:384301411992:web:0ffab40a42bbc58caf6aed/config {"projectId":"studio-6122235520-97e51","appId":"1:384301411992:web:0ffab40a42bbc58caf6aed","storageBucket":"studio-6122235520-97e51.firebasestorage.app","apiKey":"AIzaSyC8mZWQJ7v1pSGCN-WbEoQ-lcKQYj4aes4","authDomain":"studio-6122235520-97e51.firebaseapp.com","messagingSenderId":"384301411992","projectNumber":"384301411992","version":"2"}
+[info] 
+   Thank you for trying our early preview of Next.js support on Firebase Hosting.
+   During the preview, support is best-effort and breaking changes can be expected. Proceed with caution.
+   The integration is known to work with Next.js version 12 - 15.0. You may encounter errors.
+
+   Documentation: https://firebase.google.com/docs/hosting/frameworks/nextjs
+   File a bug: https://github.com/firebase/firebase-tools/issues/new?template=bug_report.md
+   Submit a feature request: https://github.com/firebase/firebase-tools/issues/new?template=feature_request.md
+
+   We'd love to learn from you. Express your interest in helping us shape the future of Firebase Hosting: https://goo.gle/41enW5X
+
+[debug] [2025-12-14T00:16:33.804Z] Checked if tokens are valid: true, expires at: 1765674969814
+[debug] [2025-12-14T00:16:33.804Z] Checked if tokens are valid: true, expires at: 1765674969814
+[debug] [2025-12-14T00:16:33.804Z] >>> [apiv2][query] GET https://firebasehosting.googleapis.com/v1beta1/projects/studio-6122235520-97e51/sites/studio-6122235520-97e51 [none]
+[debug] [2025-12-14T00:16:34.834Z] <<< [apiv2][status] GET https://firebasehosting.googleapis.com/v1beta1/projects/studio-6122235520-97e51/sites/studio-6122235520-97e51 200
+[debug] [2025-12-14T00:16:34.834Z] <<< [apiv2][body] GET https://firebasehosting.googleapis.com/v1beta1/projects/studio-6122235520-97e51/sites/studio-6122235520-97e51 {"name":"projects/studio-6122235520-97e51/sites/studio-6122235520-97e51","defaultUrl":"https://studio-6122235520-97e51.web.app","appId":"1:384301411992:web:0ffab40a42bbc58caf6aed","type":"DEFAULT_SITE"}
+[info]    ▲ Next.js 16.0.8 (Turbopack)
+
+[info]    - Environments: .env.local
+
+
+[info]    Creating an optimized production build ...
+
+[info]  ✓ Compiled successfully in 6.9s
+
+[info]    Running TypeScript ...
+
+[info] Failed to compile.
+
+
+[info] ./components/AdminBookingCalendar.tsx:135:7
+Type error: Type 'Date' is not assignable to type 'string'.
+
+  133 |     createBookingMutation.mutate({
+  134 |       spaceId: space.id,
+> 135 |       date: selectedDate,
+      |       ^
+  136 |       startTime: newBooking.startTime,
+  137 |       endTime,
+  138 |       title: newBooking.title,
+
+[info] Next.js build worker exited with code: 1 and signal: null
+
+[debug] [2025-12-14T00:16:52.743Z] Error: ENOENT: no such file or directory, open 'D:\eco-office\.next\export-marker.json'
+[error] 
+[error] Error: An unexpected error has occurred.

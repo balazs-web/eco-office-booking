@@ -130,9 +130,12 @@ export function AdminBookingCalendar({ space }: AdminBookingCalendarProps) {
       space.slotDurationMinutes
     );
 
+    const dateString = selectedDate.toISOString().split("T")[0];
+
     createBookingMutation.mutate({
       spaceId: space.id,
-      date: selectedDate,
+      spaceName: space.name,
+      date: dateString,
       startTime: newBooking.startTime,
       endTime,
       title: newBooking.title,
