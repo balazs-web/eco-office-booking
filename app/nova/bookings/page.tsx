@@ -1,10 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import {
+  Booking,
+  BookingInput,
+  fetchBookings,
+  updateBooking,
+  deleteBooking,
+} from "@/lib/bookings";
 import {
   Space,
   SpaceInput,
@@ -24,8 +31,6 @@ import {
   Clock,
   Calendar,
   Settings,
-  ChevronDown,
-  ChevronUp,
 } from "lucide-react";
 import { AdminSpaceCalendar } from "@/components/AdminSpaceCalendar";
 
@@ -50,9 +55,19 @@ type SpaceFormValues = z.infer<typeof spaceSchema>;
 export default function NovaBookingsPage() {
   const { user, loading: authLoading } = useAuth();
   const [editingSpaceId, setEditingSpaceId] = useState<string | null>(null);
-  const [expandedSpaceId, setExpandedSpaceId] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [openingHours, setOpeningHours] = useState<OpeningHours>(DEFAULT_OPENING_HOURS);
+  const [activeSpaceId, setActiveSpaceId] = useState<string | null>(null);
+  const [customerSearch, setCustomerSearch] = useState<string>("");
+  const [editingSearchBooking, setEditingSearchBooking] = useState<Booking | null>(null);
+  const [searchEditForm, setSearchEditForm] = useState({
+    title: "",
+    date: "",
+    startTime: "",
+    endTime: "",
+    customerName: "",
+    notes: "",
+  });
   const queryClient = useQueryClient();
 
   const { data: spaces, isLoading: spacesLoading } = useQuery({
@@ -182,6 +197,68 @@ export default function NovaBookingsPage() {
     );
   }
 
+  const activeSpace = spaces?.find((s) => s.id === activeSpaceId) ?? spaces?.[0] ?? null;
+  const resolvedActiveSpaceId = activeSpace?.id ?? null;
+
+  const normalizeText = (value: string) =>
+    value
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+
+  const normalizedCustomerSearch = useMemo(
+    () => normalizeText(customerSearch),
+    [customerSearch]
+  );
+
+  const searchModeEnabled = normalizedCustomerSearch.length > 0;
+
+  const { data: searchBookings = [] } = useQuery({
+    queryKey: ["bookings"],
+    queryFn: () => fetchBookings(),
+    enabled: searchModeEnabled,
+  });
+
+  const filteredSearchBookings = useMemo(() => {
+    if (!searchModeEnabled) return [];
+
+    return searchBookings
+      .filter((booking) => {
+        const normalizedName = normalizeText(booking.customerName ?? "");
+        return normalizedName.includes(normalizedCustomerSearch);
+      })
+      .slice(0, 20);
+  }, [normalizedCustomerSearch, searchBookings, searchModeEnabled]);
+
+  const updateSearchBookingMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: Partial<BookingInput> }) =>
+      updateBooking(id, data),
+    onSuccess: (_result, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["bookings"] });
+      const updated = searchBookings.find((b) => b.id === variables.id);
+      if (updated?.spaceId) {
+        queryClient.invalidateQueries({ queryKey: ["bookings", updated.spaceId] });
+      }
+      setEditingSearchBooking(null);
+    },
+  });
+
+  const deleteSearchBookingMutation = useMutation({
+    mutationFn: (id: string) => deleteBooking(id),
+    onSuccess: (_result, id) => {
+      queryClient.invalidateQueries({ queryKey: ["bookings"] });
+      const deleted = searchBookings.find((b) => b.id === id);
+      if (deleted?.spaceId) {
+        queryClient.invalidateQueries({ queryKey: ["bookings", deleted.spaceId] });
+      }
+      if (editingSearchBooking?.id === id) {
+        setEditingSearchBooking(null);
+      }
+    },
+  });
+
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-8 md:px-10">
       <header className="mb-8 flex flex-col gap-2 border-b border-slate-200 pb-4">
@@ -194,138 +271,372 @@ export default function NovaBookingsPage() {
       </header>
 
       <div className="grid gap-6 lg:grid-cols-[1fr,400px]">
-        {/* Spaces List */}
+        {/* Dashboard */}
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-slate-500">
-              <Building2 className="h-4 w-4" />
-              Bookable Spaces
-            </h2>
-            <Button
-              size="sm"
-              className="gap-1"
-              onClick={() => {
-                setShowForm(true);
-                setEditingSpaceId(null);
-                setOpeningHours(DEFAULT_OPENING_HOURS);
-                form.reset({ name: "", studio69Involved: false, slotDurationMinutes: "60" });
-              }}
-            >
-              <Plus className="h-3 w-3" />
-              Add Space
-            </Button>
-          </div>
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold text-slate-900">Calendar</h2>
+                <p className="text-sm text-slate-500">
+                  Pick a space to view and manage its bookings.
+                </p>
+              </div>
+              <Button
+                size="sm"
+                className="gap-1"
+                onClick={() => {
+                  setShowForm(true);
+                  setEditingSpaceId(null);
+                  setOpeningHours(DEFAULT_OPENING_HOURS);
+                  form.reset({ name: "", studio69Involved: false, slotDurationMinutes: "60" });
+                }}
+              >
+                <Plus className="h-3 w-3" />
+                Add Space
+              </Button>
+            </div>
 
-          {spacesLoading ? (
-            <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center">
-              <p className="text-sm text-slate-500">Loading spaces...</p>
-            </div>
-          ) : !spaces || spaces.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
-              <Building2 className="mx-auto h-10 w-10 text-slate-300" />
-              <p className="mt-2 text-sm text-slate-500">No spaces yet.</p>
-              <p className="text-xs text-slate-400">
-                Add your first bookable space to get started.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {spaces.map((space) => (
-                <div
-                  key={space.id}
-                  className="rounded-xl border border-slate-200 bg-white shadow-sm"
-                >
-                  <div
-                    className="flex cursor-pointer items-center gap-4 p-4"
-                    onClick={() =>
-                      setExpandedSpaceId(
-                        expandedSpaceId === space.id ? null : space.id
-                      )
-                    }
-                  >
-                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-md">
-                      <Building2 className="h-6 w-6" />
-                    </div>
-                    <div className="flex-1">
-                      <p className="font-semibold text-slate-900">{space.name}</p>
-                      <div className="mt-1 flex flex-wrap items-center gap-2">
-                        <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
-                          <Clock className="h-3 w-3" />
-                          {formatHours(space.openingHours)}
-                        </span>
-                        <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
-                          <Calendar className="h-3 w-3" />
-                          {space.slotDurationMinutes} min slots
-                        </span>
-                        {space.studio69Involved && (
-                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700">
-                            Studio69
-                          </span>
-                        )}
+            {spacesLoading ? (
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-6 text-center">
+                <p className="text-sm text-slate-500">Loading spaces...</p>
+              </div>
+            ) : !spaces || spaces.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center">
+                <Building2 className="mx-auto h-10 w-10 text-slate-300" />
+                <p className="mt-2 text-sm text-slate-500">No spaces yet.</p>
+                <p className="text-xs text-slate-400">
+                  Add your first bookable space to get started.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="space-y-1">
+                  <label className="text-xs font-medium text-slate-600">Search customers</label>
+                  <input
+                    type="text"
+                    value={customerSearch}
+                    onChange={(e) => setCustomerSearch(e.target.value)}
+                    placeholder="Search by customer name across all spaces..."
+                    className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm shadow-sm focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-400/20"
+                  />
+                </div>
+
+                {searchModeEnabled ? (
+                  <div className="rounded-xl border border-slate-200 bg-white p-3">
+                    <div className="mb-2 flex items-center justify-between gap-3">
+                      <div>
+                        <p className="text-sm font-semibold text-slate-900">Search results</p>
+                        <p className="text-xs text-slate-500">
+                          Showing up to 20 bookings across all spaces.
+                        </p>
                       </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button
+                      <Button
                         type="button"
-                        className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleEdit(space);
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setCustomerSearch("");
+                          setEditingSearchBooking(null);
                         }}
-                        title="Edit space settings"
                       >
-                        <Settings className="h-4 w-4" />
-                      </button>
-                      <button
-                        type="button"
-                        className="rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-600"
-                        disabled={deleteSpaceMutation.isPending}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          deleteSpaceMutation.mutate(space.id);
-                        }}
-                        title="Delete space"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                      {expandedSpaceId === space.id ? (
-                        <ChevronUp className="h-5 w-5 text-slate-400" />
-                      ) : (
-                        <ChevronDown className="h-5 w-5 text-slate-400" />
-                      )}
+                        Clear
+                      </Button>
                     </div>
-                  </div>
 
-                  {expandedSpaceId === space.id && (
-                    <div className="border-t border-slate-100">
-                      {/* Opening Hours Summary */}
-                      <div className="border-b border-slate-100 bg-slate-50 px-4 py-3">
-                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
-                          {DAYS.map((day) => {
-                            const hours = space.openingHours[day.key];
-                            return (
-                              <span key={day.key}>
-                                <span className="font-medium">{day.label.slice(0, 3)}:</span>{" "}
-                                {hours.closed ? (
-                                  <span className="text-slate-400">Closed</span>
-                                ) : (
-                                  <span>{hours.open}-{hours.close}</span>
-                                )}
-                              </span>
-                            );
-                          })}
+                    {filteredSearchBookings.length === 0 ? (
+                      <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 p-4 text-center">
+                        <p className="text-sm text-slate-500">No bookings match this customer.</p>
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        {filteredSearchBookings.map((booking) => {
+                          const isEditing = editingSearchBooking?.id === booking.id;
+
+                          return (
+                            <div
+                              key={booking.id}
+                              className="rounded-lg border border-slate-200 bg-white p-3"
+                            >
+                              <div className="flex flex-wrap items-start justify-between gap-3">
+                                <div className="min-w-0">
+                                  <div className="truncate text-base font-semibold text-slate-900">
+                                    {booking.customerName ? booking.customerName : "(No customer name)"}
+                                  </div>
+                                  <div className="mt-0.5 text-sm text-slate-600">
+                                    {booking.spaceName} • {booking.date} • {booking.startTime}–{booking.endTime}
+                                  </div>
+                                  <div className="mt-0.5 truncate text-sm text-slate-500">
+                                    {booking.title}
+                                    {booking.notes ? ` • ${booking.notes}` : ""}
+                                  </div>
+                                </div>
+
+                                <div className="flex items-center gap-2">
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => {
+                                      setActiveSpaceId(booking.spaceId);
+                                      setEditingSearchBooking(booking);
+                                      setSearchEditForm({
+                                        title: booking.title,
+                                        date: booking.date,
+                                        startTime: booking.startTime,
+                                        endTime: booking.endTime,
+                                        customerName: booking.customerName ?? "",
+                                        notes: booking.notes ?? "",
+                                      });
+                                    }}
+                                  >
+                                    Modify
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    disabled={deleteSearchBookingMutation.isPending}
+                                    onClick={() => {
+                                      if (confirm("Törlöd ezt a foglalást?")) {
+                                        deleteSearchBookingMutation.mutate(booking.id);
+                                      }
+                                    }}
+                                  >
+                                    Delete
+                                  </Button>
+                                </div>
+                              </div>
+
+                              {isEditing ? (
+                                <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                                  <div className="grid gap-3 sm:grid-cols-2">
+                                    <div className="sm:col-span-2">
+                                      <label className="mb-1 block text-xs font-medium text-slate-600">
+                                        Ticket name
+                                      </label>
+                                      <input
+                                        type="text"
+                                        value={searchEditForm.title}
+                                        onChange={(e) =>
+                                          setSearchEditForm((prev) => ({
+                                            ...prev,
+                                            title: e.target.value,
+                                          }))
+                                        }
+                                        className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
+                                      />
+                                    </div>
+
+                                    <div>
+                                      <label className="mb-1 block text-xs font-medium text-slate-600">
+                                        Date
+                                      </label>
+                                      <input
+                                        type="date"
+                                        value={searchEditForm.date}
+                                        onChange={(e) =>
+                                          setSearchEditForm((prev) => ({
+                                            ...prev,
+                                            date: e.target.value,
+                                          }))
+                                        }
+                                        className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
+                                      />
+                                    </div>
+
+                                    <div className="flex gap-2">
+                                      <div className="flex-1">
+                                        <label className="mb-1 block text-xs font-medium text-slate-600">
+                                          Start
+                                        </label>
+                                        <input
+                                          type="time"
+                                          value={searchEditForm.startTime}
+                                          onChange={(e) =>
+                                            setSearchEditForm((prev) => ({
+                                              ...prev,
+                                              startTime: e.target.value,
+                                            }))
+                                          }
+                                          className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
+                                        />
+                                      </div>
+                                      <div className="flex-1">
+                                        <label className="mb-1 block text-xs font-medium text-slate-600">
+                                          End
+                                        </label>
+                                        <input
+                                          type="time"
+                                          value={searchEditForm.endTime}
+                                          onChange={(e) =>
+                                            setSearchEditForm((prev) => ({
+                                              ...prev,
+                                              endTime: e.target.value,
+                                            }))
+                                          }
+                                          className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
+                                        />
+                                      </div>
+                                    </div>
+
+                                    <div>
+                                      <label className="mb-1 block text-xs font-medium text-slate-600">
+                                        Customer name
+                                      </label>
+                                      <input
+                                        type="text"
+                                        value={searchEditForm.customerName}
+                                        onChange={(e) =>
+                                          setSearchEditForm((prev) => ({
+                                            ...prev,
+                                            customerName: e.target.value,
+                                          }))
+                                        }
+                                        className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
+                                      />
+                                    </div>
+
+                                    <div>
+                                      <label className="mb-1 block text-xs font-medium text-slate-600">
+                                        Notes
+                                      </label>
+                                      <input
+                                        type="text"
+                                        value={searchEditForm.notes}
+                                        onChange={(e) =>
+                                          setSearchEditForm((prev) => ({
+                                            ...prev,
+                                            notes: e.target.value,
+                                          }))
+                                        }
+                                        className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
+                                      />
+                                    </div>
+
+                                    <div className="sm:col-span-2 flex gap-2">
+                                      <Button
+                                        type="button"
+                                        className="flex-1"
+                                        disabled={
+                                          updateSearchBookingMutation.isPending ||
+                                          !searchEditForm.title ||
+                                          !searchEditForm.date ||
+                                          !searchEditForm.startTime ||
+                                          !searchEditForm.endTime
+                                        }
+                                        onClick={() => {
+                                          updateSearchBookingMutation.mutate({
+                                            id: booking.id,
+                                            data: {
+                                              spaceId: booking.spaceId,
+                                              spaceName: booking.spaceName,
+                                              title: searchEditForm.title,
+                                              date: searchEditForm.date,
+                                              startTime: searchEditForm.startTime,
+                                              endTime: searchEditForm.endTime,
+                                              customerName: searchEditForm.customerName
+                                                ? searchEditForm.customerName
+                                                : undefined,
+                                              notes: searchEditForm.notes ? searchEditForm.notes : undefined,
+                                            },
+                                          });
+                                        }}
+                                      >
+                                        {updateSearchBookingMutation.isPending ? "Saving..." : "Save"}
+                                      </Button>
+                                      <Button
+                                        type="button"
+                                        variant="outline"
+                                        onClick={() => setEditingSearchBooking(null)}
+                                      >
+                                        Cancel
+                                      </Button>
+                                    </div>
+                                  </div>
+                                </div>
+                              ) : null}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                ) : null}
+
+                <div className="flex flex-wrap gap-2">
+                  {(spaces ?? []).map((space) => {
+                    const isActive = resolvedActiveSpaceId === space.id;
+                    return (
+                      <Button
+                        key={space.id}
+                        type="button"
+                        size="sm"
+                        variant={isActive ? "default" : "outline"}
+                        className="h-9 justify-start gap-2 px-3"
+                        onClick={() => setActiveSpaceId(space.id)}
+                      >
+                        <Building2 className="h-4 w-4" />
+                        <span className="max-w-[200px] truncate">{space.name}</span>
+                      </Button>
+                    );
+                  })}
+                </div>
+
+                {activeSpace ? (
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-slate-900">
+                          {activeSpace.name}
+                        </p>
+                        <div className="mt-1 flex flex-wrap items-center gap-2">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-xs text-slate-600 shadow-sm">
+                            <Clock className="h-3 w-3" />
+                            {formatHours(activeSpace.openingHours)}
+                          </span>
+                          <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-xs text-slate-600 shadow-sm">
+                            <Calendar className="h-3 w-3" />
+                            {activeSpace.slotDurationMinutes} min slots
+                          </span>
+                          {activeSpace.studio69Involved && (
+                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700">
+                              Studio69
+                            </span>
+                          )}
                         </div>
                       </div>
-                      {/* Calendar */}
-                      <div className="p-4">
-                        <AdminSpaceCalendar space={space} />
+
+                      <div className="flex items-center gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="gap-1"
+                          onClick={() => handleEdit(activeSpace)}
+                        >
+                          <Settings className="h-4 w-4" />
+                          Edit
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="gap-1"
+                          disabled={deleteSpaceMutation.isPending}
+                          onClick={() => deleteSpaceMutation.mutate(activeSpace.id)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                          Delete
+                        </Button>
                       </div>
                     </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
+
+                    <AdminSpaceCalendar space={activeSpace} customerSearch={customerSearch} />
+                  </div>
+                ) : null}
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Form Panel */}
@@ -458,7 +769,7 @@ export default function NovaBookingsPage() {
           <div className="hidden rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center lg:block">
             <Settings className="mx-auto h-10 w-10 text-slate-300" />
             <p className="mt-2 text-sm text-slate-500">
-              Click on a space to view its calendar, or use the settings icon to edit.
+              Select a space above to view its calendar, or use Edit to change settings.
             </p>
           </div>
         )}

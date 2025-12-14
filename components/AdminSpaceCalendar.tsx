@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
@@ -20,6 +20,7 @@ import {
 
 interface AdminSpaceCalendarProps {
   space: Space;
+  customerSearch?: string;
 }
 
 const DAY_KEYS: (keyof OpeningHours)[] = [
@@ -58,16 +59,12 @@ function getTodayDateString() {
   return today.toISOString().split("T")[0];
 }
 
-function formatDateString(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
-export function AdminSpaceCalendar({ space }: AdminSpaceCalendarProps) {
+export function AdminSpaceCalendar({ space, customerSearch }: AdminSpaceCalendarProps) {
   const [showForm, setShowForm] = useState(false);
   const [editingBooking, setEditingBooking] = useState<Booking | null>(null);
+  const [activePanel, setActivePanel] = useState<"calendar" | "list">("calendar");
+  const [listFrom, setListFrom] = useState<string>("");
+  const [listTo, setListTo] = useState<string>("");
   const [formData, setFormData] = useState({
     title: "",
     date: getTodayDateString(),
@@ -79,10 +76,45 @@ export function AdminSpaceCalendar({ space }: AdminSpaceCalendarProps) {
 
   const queryClient = useQueryClient();
 
-  const { data: bookings = [] } = useQuery({
+  const normalizedCustomerSearch = useMemo(() => {
+    const value = customerSearch ?? "";
+    return value
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+  }, [customerSearch]);
+
+  const searchModeEnabled = normalizedCustomerSearch.length > 0;
+
+  const { data: spaceBookings = [] } = useQuery({
     queryKey: ["bookings", space.id],
     queryFn: () => fetchBookings(space.id),
+    enabled: !searchModeEnabled,
   });
+
+  const { data: allBookings = [] } = useQuery({
+    queryKey: ["bookings"],
+    queryFn: () => fetchBookings(),
+    enabled: searchModeEnabled,
+  });
+
+  const bookings = useMemo(() => {
+    const base = searchModeEnabled ? allBookings : spaceBookings;
+    if (!searchModeEnabled) return base;
+
+    return base.filter((booking) => {
+      const name = booking.customerName ?? "";
+      const normalizedName = name
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+      return normalizedName.includes(normalizedCustomerSearch);
+    });
+  }, [allBookings, normalizedCustomerSearch, searchModeEnabled, spaceBookings]);
 
   const resetForm = () => {
     setFormData({
@@ -101,6 +133,7 @@ export function AdminSpaceCalendar({ space }: AdminSpaceCalendarProps) {
     mutationFn: (input: BookingInput) => createBooking(input),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["bookings", space.id] });
+      queryClient.invalidateQueries({ queryKey: ["bookings"] });
       resetForm();
     },
     onError: (error) => {
@@ -114,6 +147,7 @@ export function AdminSpaceCalendar({ space }: AdminSpaceCalendarProps) {
       updateBooking(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["bookings", space.id] });
+      queryClient.invalidateQueries({ queryKey: ["bookings"] });
       resetForm();
     },
     onError: (error) => {
@@ -126,6 +160,7 @@ export function AdminSpaceCalendar({ space }: AdminSpaceCalendarProps) {
     mutationFn: (id: string) => deleteBooking(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["bookings", space.id] });
+      queryClient.invalidateQueries({ queryKey: ["bookings"] });
     },
   });
 
@@ -166,6 +201,7 @@ export function AdminSpaceCalendar({ space }: AdminSpaceCalendarProps) {
       borderColor: booking.source === "checkout" ? "#0284c7" : "#059669",
       extendedProps: {
         customerName: booking.customerName,
+        spaceName: booking.spaceName,
         notes: booking.notes,
         source: booking.source,
       },
@@ -173,6 +209,7 @@ export function AdminSpaceCalendar({ space }: AdminSpaceCalendarProps) {
   });
 
   const businessHours = getBusinessHours(space.openingHours);
+  const resolvedBusinessHours = searchModeEnabled ? undefined : businessHours;
 
   const handleEventClick = (clickInfo: { event: { id: string } }) => {
     if (confirm("Törlöd ezt a foglalást?")) {
@@ -185,9 +222,12 @@ export function AdminSpaceCalendar({ space }: AdminSpaceCalendarProps) {
       return;
     }
 
+    const resolvedSpaceId = editingBooking ? editingBooking.spaceId : space.id;
+    const resolvedSpaceName = editingBooking ? editingBooking.spaceName : space.name;
+
     const bookingData: BookingInput = {
-      spaceId: space.id,
-      spaceName: space.name, // Store space name for easier data reading
+      spaceId: resolvedSpaceId,
+      spaceName: resolvedSpaceName, // Store space name for easier data reading
       date: formData.date, // Already in YYYY-MM-DD format
       startTime: formData.startTime,
       endTime: formData.endTime,
@@ -214,34 +254,73 @@ export function AdminSpaceCalendar({ space }: AdminSpaceCalendarProps) {
   };
 
   // Sort bookings by date and time (already sorted from fetch, but ensure consistency)
-  const sortedBookings = [...bookings].sort((a, b) => {
-    if (a.date !== b.date) return a.date.localeCompare(b.date);
-    return a.startTime.localeCompare(b.startTime);
-  });
+  const sortedBookings = useMemo(() => {
+    return [...bookings].sort((a, b) => {
+      if (a.date !== b.date) return a.date.localeCompare(b.date);
+      return a.startTime.localeCompare(b.startTime);
+    });
+  }, [bookings]);
+
+  const filteredBookings = useMemo(() => {
+    if (!listFrom && !listTo) return sortedBookings;
+
+    return sortedBookings.filter((booking) => {
+      if (listFrom && booking.date < listFrom) return false;
+      if (listTo && booking.date > listTo) return false;
+      return true;
+    });
+  }, [listFrom, listTo, sortedBookings]);
 
   return (
     <div className="space-y-4">
       {/* Add Booking Button & Form */}
       <div className="flex items-center justify-between">
         <h4 className="text-sm font-medium text-slate-700">Foglalások</h4>
-        <Button
-          size="sm"
-          variant={showForm ? "outline" : "default"}
-          onClick={() => setShowForm(!showForm)}
-          className="gap-1"
-        >
-          {showForm ? (
-            <>
-              <X className="h-3 w-3" />
-              Bezár
-            </>
-          ) : (
-            <>
-              <Plus className="h-3 w-3" />
-              Új foglalás
-            </>
-          )}
-        </Button>
+        <div className="flex items-center gap-2">
+          <div className="flex rounded-lg border border-slate-200 bg-white p-1">
+            <button
+              type="button"
+              onClick={() => setActivePanel("calendar")}
+              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                activePanel === "calendar"
+                  ? "bg-emerald-600 text-white"
+                  : "text-slate-600 hover:bg-slate-50"
+              }`}
+            >
+              Naptár
+            </button>
+            <button
+              type="button"
+              onClick={() => setActivePanel("list")}
+              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                activePanel === "list"
+                  ? "bg-emerald-600 text-white"
+                  : "text-slate-600 hover:bg-slate-50"
+              }`}
+            >
+              Lista
+            </button>
+          </div>
+
+          <Button
+            size="sm"
+            variant={showForm ? "outline" : "default"}
+            onClick={() => setShowForm(!showForm)}
+            className="gap-1"
+          >
+            {showForm ? (
+              <>
+                <X className="h-3 w-3" />
+                Bezár
+              </>
+            ) : (
+              <>
+                <Plus className="h-3 w-3" />
+                Új foglalás
+              </>
+            )}
+          </Button>
+        </div>
       </div>
 
       {/* Add/Edit Booking Form */}
@@ -376,129 +455,191 @@ export function AdminSpaceCalendar({ space }: AdminSpaceCalendarProps) {
         </div>
       )}
 
-      {/* Bookings List */}
-      {sortedBookings.length > 0 && (
-        <div className="space-y-2">
-          <h5 className="text-xs font-medium uppercase tracking-wide text-slate-500">
-            Foglalások listája
-          </h5>
-          <div className="max-h-48 space-y-1 overflow-y-auto">
-            {sortedBookings.map((booking) => (
-              <div
-                key={booking.id}
-                className="flex items-center justify-between rounded-lg bg-white px-3 py-2 text-sm shadow-sm"
+      {activePanel === "list" ? (
+        <div className="space-y-3">
+          <div className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white p-3 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h5 className="text-sm font-semibold text-slate-900">Foglalások listája</h5>
+              <p className="text-xs text-slate-500">
+                Szűrés dátum alapján (from-to).
+              </p>
+            </div>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <div className="flex items-center gap-2">
+                <label className="text-xs font-medium text-slate-600">From</label>
+                <input
+                  type="date"
+                  value={listFrom}
+                  onChange={(e) => setListFrom(e.target.value)}
+                  className="h-9 rounded-md border border-slate-200 bg-white px-2 text-sm"
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <label className="text-xs font-medium text-slate-600">To</label>
+                <input
+                  type="date"
+                  value={listTo}
+                  onChange={(e) => setListTo(e.target.value)}
+                  className="h-9 rounded-md border border-slate-200 bg-white px-2 text-sm"
+                />
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setListFrom("");
+                  setListTo("");
+                }}
               >
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`h-2 w-2 rounded-full ${
-                        booking.source === "checkout" ? "bg-sky-500" : "bg-emerald-500"
-                      }`}
-                    />
-                    <span className="font-medium text-slate-900 truncate">
-                      {booking.title}
-                    </span>
-                  </div>
-                  <div className="mt-0.5 text-xs text-slate-500">
-                    {(() => {
-                      const [y, m, d] = booking.date.split("-").map(Number);
-                      return new Date(y, m - 1, d).toLocaleDateString("hu-HU", {
-                        month: "short",
-                        day: "numeric",
-                      });
-                    })()}{" "}
-                    • {booking.startTime}–{booking.endTime}
-                    {booking.customerName && ` • ${booking.customerName}`}
-                  </div>
-                </div>
-                <div className="flex items-center gap-1">
-                  <button
-                    onClick={() => handleEditBooking(booking)}
-                    className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-                    title="Szerkesztés"
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    onClick={() => handleDeleteBooking(booking.id)}
-                    className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
-                    title="Törlés"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
-            ))}
+                Reset
+              </Button>
+            </div>
           </div>
-        </div>
-      )}
 
-      {/* FullCalendar - View Only */}
-      <div className="fc-custom">
-        <FullCalendar
-          plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
-          initialView="timeGridWeek"
-          headerToolbar={{
-            left: "prev,next today",
-            center: "title",
-            right: "dayGridMonth,timeGridWeek,timeGridDay",
-          }}
-          locale="hu"
-          firstDay={1}
-          slotMinTime="06:00:00"
-          slotMaxTime="22:00:00"
-          slotDuration="00:30:00"
-          slotLabelInterval="01:00:00"
-          slotLabelFormat={{
-            hour: "2-digit",
-            minute: "2-digit",
-            hour12: false,
-          }}
-          eventTimeFormat={{
-            hour: "2-digit",
-            minute: "2-digit",
-            hour12: false,
-          }}
-          allDaySlot={false}
-          selectable={false}
-          eventClick={handleEventClick}
-          events={calendarEvents}
-          businessHours={businessHours}
-          height="auto"
-          aspectRatio={1.5}
-          buttonText={{
-            today: "Ma",
-            month: "Hónap",
-            week: "Hét",
-            day: "Nap",
-          }}
-          nowIndicator={true}
-          eventContent={(eventInfo) => (
-            <div className="overflow-hidden p-1">
-              <div className="truncate text-xs font-medium">
-                {eventInfo.event.title}
+          {filteredBookings.length > 0 ? (
+            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+              <div className="grid grid-cols-[120px,120px,1fr,120px] gap-3 border-b border-slate-100 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-600">
+                <div>Dátum</div>
+                <div>Idő</div>
+                <div>Megnevezés</div>
+                <div className="text-right">Műveletek</div>
               </div>
-              {eventInfo.event.extendedProps.customerName && (
-                <div className="truncate text-[10px] opacity-80">
-                  {eventInfo.event.extendedProps.customerName}
-                </div>
-              )}
+              <div className="max-h-[360px] overflow-y-auto">
+                {filteredBookings.map((booking) => (
+                  <div
+                    key={booking.id}
+                    className="grid grid-cols-[120px,140px,1fr,120px] gap-3 border-b border-slate-100 px-4 py-4 text-base last:border-b-0"
+                  >
+                    <div className="text-slate-700">
+                      {(() => {
+                        const [y, m, d] = booking.date.split("-").map(Number);
+                        return new Date(y, m - 1, d).toLocaleDateString("hu-HU", {
+                          year: "numeric",
+                          month: "short",
+                          day: "2-digit",
+                        });
+                      })()}
+                    </div>
+                    <div className="text-slate-700">
+                      {booking.startTime}–{booking.endTime}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-start gap-3">
+                        <span
+                          className={`mt-2 h-3 w-3 rounded-full ${
+                            booking.source === "checkout" ? "bg-sky-500" : "bg-emerald-500"
+                          }`}
+                        />
+                        <div className="min-w-0">
+                          <div className="truncate text-lg font-semibold leading-tight text-slate-900">
+                            {booking.customerName ? booking.customerName : "(No customer name)"}
+                          </div>
+                          <div className="mt-0.5 truncate text-sm text-slate-600">
+                            {searchModeEnabled ? `${booking.spaceName} • ` : ""}
+                            {booking.title}
+                            {booking.notes ? ` • ${booking.notes}` : ""}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-end gap-1">
+                      <button
+                        type="button"
+                        onClick={() => handleEditBooking(booking)}
+                        className="rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                        title="Szerkesztés"
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteBooking(booking.id)}
+                        className="rounded p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                        title="Törlés"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
+              <p className="text-sm text-slate-500">Nincs foglalás ebben az időszakban.</p>
             </div>
           )}
-        />
-      </div>
+        </div>
+      ) : (
+        <div className="fc-custom">
+          <FullCalendar
+            plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
+            initialView="timeGridWeek"
+            headerToolbar={{
+              left: "prev,next today",
+              center: "title",
+              right: "dayGridMonth,timeGridWeek,timeGridDay",
+            }}
+            locale="hu"
+            firstDay={1}
+            slotMinTime="06:00:00"
+            slotMaxTime="22:00:00"
+            slotDuration="00:30:00"
+            slotLabelInterval="01:00:00"
+            slotLabelFormat={{
+              hour: "2-digit",
+              minute: "2-digit",
+              hour12: false,
+            }}
+            eventTimeFormat={{
+              hour: "2-digit",
+              minute: "2-digit",
+              hour12: false,
+            }}
+            allDaySlot={false}
+            selectable={false}
+            eventClick={handleEventClick}
+            events={calendarEvents}
+            businessHours={resolvedBusinessHours}
+            height="auto"
+            aspectRatio={1.5}
+            buttonText={{
+              today: "Ma",
+              month: "Hónap",
+              week: "Hét",
+              day: "Nap",
+            }}
+            nowIndicator={true}
+            eventContent={(eventInfo) => (
+              <div className="overflow-hidden p-1">
+                <div className="truncate text-[11px] font-semibold leading-tight">
+                  {eventInfo.event.extendedProps.customerName
+                    ? eventInfo.event.extendedProps.customerName
+                    : "(No customer name)"}
+                </div>
+                <div className="truncate text-[10px] opacity-80">
+                  {searchModeEnabled && eventInfo.event.extendedProps.spaceName
+                    ? `${eventInfo.event.extendedProps.spaceName} • ${eventInfo.event.title}`
+                    : eventInfo.event.title}
+                </div>
+              </div>
+            )}
+          />
+        </div>
+      )}
 
       <style jsx global>{`
         .fc-custom .fc {
           font-family: inherit;
         }
         .fc-custom .fc-toolbar-title {
-          font-size: 1rem !important;
+          font-size: 1.05rem !important;
           font-weight: 600;
         }
         .fc-custom .fc-button {
           padding: 0.375rem 0.75rem !important;
-          font-size: 0.75rem !important;
+          font-size: 0.8rem !important;
           font-weight: 500 !important;
           border-radius: 0.5rem !important;
         }
@@ -517,7 +658,7 @@ export function AdminSpaceCalendar({ space }: AdminSpaceCalendarProps) {
         }
         .fc-custom .fc-col-header-cell {
           padding: 0.5rem 0;
-          font-size: 0.75rem;
+          font-size: 0.8rem;
           font-weight: 500;
           color: #64748b;
         }
@@ -525,8 +666,12 @@ export function AdminSpaceCalendar({ space }: AdminSpaceCalendarProps) {
           height: 2rem !important;
         }
         .fc-custom .fc-timegrid-slot-label {
-          font-size: 0.7rem;
+          font-size: 0.8rem;
           color: #94a3b8;
+        }
+        .fc-custom .fc-event-title,
+        .fc-custom .fc-event-time {
+          font-size: 0.8rem;
         }
         .fc-custom .fc-event {
           border-radius: 0.375rem !important;
@@ -540,7 +685,7 @@ export function AdminSpaceCalendar({ space }: AdminSpaceCalendarProps) {
           background-color: rgba(16, 185, 129, 0.15) !important;
         }
         .fc-custom .fc-daygrid-day-number {
-          font-size: 0.875rem;
+          font-size: 0.95rem;
           padding: 0.5rem;
         }
         .fc-custom .fc-scrollgrid {
